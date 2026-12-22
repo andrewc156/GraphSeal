@@ -109,3 +109,13 @@ def test_operations(exp):
         assert all(
             r["bundle_bytes"] > r["proof_bytes"] for r in rows if r["operation"] == "verify_proof"
         )
+
+
+def test_derivative_provenance():
+    import runpy
+
+    result = runpy.run_path(str(ROOT / "examples/derived.py"))["compare"]()
+    assert result["source_id"] != result["derived_id"]
+    assert result["original_root"] != result["derived_root"]
+    assert result["provenance"]["source_snapshot_id"] != result["derived_snapshot_id"]
+    assert result["before"] == 3 and result["after"] == 2

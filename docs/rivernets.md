@@ -74,3 +74,8 @@ def sign_derivative(source, trusted, compressed, private_key):
 
 This function records a caller-supplied transformation. Verifying the derivative
 does not check that the compression algorithm was applied correctly.
+
+Run `python examples/derived.py` for a complete local example. It filters
+out the 280 m reach, retains the nodes, signs both graphs under distinct
+dataset IDs and verifies both signatures and graphs. It prints the source
+link, threshold, transformation version, sizes and roots.

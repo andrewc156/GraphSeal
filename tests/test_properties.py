@@ -42,3 +42,32 @@ def test_adapter_roundtrip(g):
 
     assert graph_root(from_networkx(to_networkx(g))) == graph_root(g)
     assert graph_root(from_tables(to_tables(g))) == graph_root(g)
+
+
+@given(graphs(), scalars)
+def test_attribute_updates_preserve_typed_values(g, value):
+    from dataclasses import replace
+
+    from graphseal import Index, prepare_update, seal
+    from graphseal.signatures import PrivateKey
+
+    key = PrivateKey.generate()
+    base = Index.build(g, seal(g, key, "properties"), key.public_key())
+    edited = replace(g, nodes=tuple(Node(n.id, (("v", value),)) for n in reversed(g.nodes)))
+    candidate = prepare_update(base, edited)
+    assert candidate.strategy == "incremental"
+    assert candidate.graph_root == graph_root(edited)
+
+
+@given(graphs())
+def test_sparse_roundtrip(g):
+    from dataclasses import replace
+
+    pytest.importorskip("scipy")
+    from graphseal.adapters.sparse import from_sparse, to_sparse
+
+    simple = replace(g, multigraph=False, edges=tuple(replace(e, key=None) for e in g.edges))
+    for layout in ("coo", "csr"):
+        assert graph_root(from_sparse(to_sparse(simple, weight=None, layout=layout))) == graph_root(
+            simple
+        )
