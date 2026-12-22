@@ -5,7 +5,6 @@ from __future__ import annotations
 import io
 import re
 from pathlib import Path
-from typing import Any
 from xml.etree.ElementTree import Element, ParseError
 
 from defusedxml.common import DefusedXmlException
@@ -14,6 +13,7 @@ from defusedxml.ElementTree import iterparse
 from ..canonical import decode
 from ..io import fields, read_bytes
 from ..models import (
+    ID,
     MAX_ATTRIBUTES,
     MAX_RECORDS,
     Attributes,
@@ -62,6 +62,11 @@ def _value(kind: str, value: str, field: str) -> Scalar:
             return value
         if kind in ("int", "long"):
             result = decode(["int", value])
+            if kind == "int" and field not in ("node ID", "edge ID"):
+                require(
+                    type(result) is int and -(1 << 31) <= result < 1 << 31,
+                    "int outside GraphML range",
+                )
             return result
         if kind == "double":
             require(
@@ -142,7 +147,7 @@ def read_graphml(path: Path, mapping: Document | None = None) -> Graph:
             pairs.append((name, _value(kind, item.text or "", k)))
         return tuple(pairs)
 
-    def node_id(raw: str) -> Any:
+    def node_id(raw: str) -> ID:
         require(bool(raw), "GraphML: empty ID")
         return identifier(_value(config["id_type"], raw, "node ID"))
 

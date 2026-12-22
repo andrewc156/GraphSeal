@@ -9,7 +9,7 @@ import numpy as np
 from scipy import sparse
 
 from ..canonical import encode
-from ..models import MAX_RECORDS, Attributes, Edge, Graph, Node, Scalar, require, text
+from ..models import MAX_RECORDS, Attributes, Edge, Graph, Invalid, Node, Scalar, require, text
 from .networkx_io import convert
 
 type Coord = tuple[int, int]
@@ -66,6 +66,7 @@ def _entries(matrix: Any, n: int) -> dict[Coord, Scalar]:
 
 
 def from_sparse(data: SparseInput) -> Graph:
+    require(type(data.directed) is bool, "invalid direction flag")
     require(data.multigraph is False, "multigraph projections lose keys")
     require(data.presence in ("mask", "stored"), "unknown presence convention")
     require(
@@ -91,6 +92,14 @@ def from_sparse(data: SparseInput) -> Graph:
     zero = convert(data.matrix.dtype.type(0))
     side = data.sidecar if data.sidecar is not None else {}
     require(type(side) is dict and side.keys() <= coords, "sidecar outside edge set")
+    require(
+        all(type(c) is tuple and len(c) == 2 and all(type(i) is int for i in c) for c in side),
+        "invalid sidecar coordinates",
+    )
+    require(
+        n + len(coords) <= (MAX_RECORDS if data.directed else 2 * MAX_RECORDS - n),
+        "too many coordinates",
+    )
     edges = []
     for i, j in coords:
         value = values.get((i, j), zero)
@@ -133,8 +142,6 @@ def to_sparse(
         attrs = dict(edge.attrs)
         v = 1 if weight is None else attrs.pop(weight, None)
         if not isinstance(v, int | float) or isinstance(v, bool):
-            from ..models import Invalid
-
             raise Invalid("missing or nonnumeric weight")
         require(not values or type(v) is type(values[0]), "mixed weight types would lose identity")
         if attrs:

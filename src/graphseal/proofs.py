@@ -60,9 +60,19 @@ def prove(
         if index.snapshot_id != result.snapshot_id:
             raise Invalid("index belongs to another snapshot", "stale_index")
     d = manifest["body"]["descriptor"]
-    row = index.positions.get(position(orient(requested, d["directed"])))
+    identity = position(orient(requested, d["directed"]))
+    row = index.positions.get(identity)
     if row is None:
         raise Invalid("record lookup failed, absence is unproven", "lookup_failed")
+    if (
+        type(row) is not int
+        or not 0 <= row < len(index.records)
+        or position(index.records[row]) != identity
+        or not index.tree.levels
+        or len(index.tree.levels[0]) != len(index.records)
+        or index.tree.root.hex() != d["tree_root"]
+    ):
+        raise Invalid("inconsistent record index", "stale_index")
     record = index.records[row]
     proof = dict(
         format=PROOF_FORMAT,

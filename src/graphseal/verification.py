@@ -44,7 +44,8 @@ class Result:
             return 0
         return (
             2
-            if "error" in (self.signature, self.manifest, self.policy, self.graph, self.inclusion)
+            if "error"
+            in (self.signature, self.manifest, self.policy, self.graph, self.inclusion, self.chain)
             else 1
         )
 

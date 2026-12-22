@@ -148,3 +148,16 @@ def test_bad_path(sample):
         {"record": ["node", ["str", "B"], []]},
     ):
         assert not verify_proof(p | edits, m, k.public_key(), g.edges[-1]).ok
+
+
+def test_inconsistent_position_lookup(sample):
+    from dataclasses import replace
+
+    from graphseal.canonical import position
+
+    k, g, m, _ = sample
+    idx = Index.build(g, m, k.public_key())
+    for wrong in (2, -1, 999):
+        bad = replace(idx, positions={position(g.nodes[0]): wrong})
+        with pytest.raises(Invalid, match="inconsistent"):
+            prove(bad, m, k.public_key(), g.nodes[0])

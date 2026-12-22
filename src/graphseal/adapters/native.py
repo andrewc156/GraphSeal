@@ -3,7 +3,7 @@ from typing import Any
 
 from ..canonical import decode_attrs, encode_attrs, parse_record, wire
 from ..io import array, fields, read_json, write_json
-from ..models import MAX_RECORDS, Document, Edge, Graph, Node, require
+from ..models import MAX_RECORDS, Document, Edge, Graph, Invalid, Node, require
 
 FORMAT = "graphseal-native-v1"
 
@@ -31,15 +31,11 @@ def from_native(raw: Any) -> Graph:
     for row in obj["nodes"]:
         node = parse_record(row, multi)
         if not isinstance(node, Node):
-            from ..models import Invalid
-
             raise Invalid("edge in node array")
         nodes.append(node)
     for row in obj["edges"]:
         edge = parse_record(row, multi)
         if not isinstance(edge, Edge):
-            from ..models import Invalid
-
             raise Invalid("node in edge array")
         edges.append(edge)
     return Graph(tuple(nodes), tuple(edges), obj["directed"], multi, attrs)

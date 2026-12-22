@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, NoReturn
 
-from .models import MAX_FILE, MAX_RECORDS, SAFE, Document, Invalid, require, text
+from .models import MAX_FILE, MAX_RECORDS, MAX_TEXT, SAFE, Document, Invalid, require, text
 
 
 def read_bytes(path: Path, limit: int = MAX_FILE) -> bytes:
@@ -37,10 +37,14 @@ def _integer(value: str) -> int:
 
 def _bounds(data: str) -> None:
     quoted = False
+    start = 0
     levels: list[int] = []
     for token in re.finditer(r'\\.|["\[\]{},]', data):
         ch = token[0]
         if ch == '"':
+            if quoted:
+                require(token.start() - start <= 6 * MAX_TEXT, "JSON text too long")
+            start = token.end()
             quoted = not quoted
         elif not quoted:
             if ch in ("[", "{"):

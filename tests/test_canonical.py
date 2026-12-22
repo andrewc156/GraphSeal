@@ -180,3 +180,21 @@ def test_jcs_crosscheck():
     rfc8785 = pytest.importorskip("rfc8785")
     for value in [to_native(river()), descriptor(river()), ["\x00\r\t🙂\u2028", 9007199254740991]]:
         assert jcs(value) == rfc8785.dumps(value)
+
+
+def test_transport_limits_and_jcs_subset(tmp_path):
+    from graphseal.io import read_bytes
+    from graphseal.models import MAX_TEXT
+
+    p = tmp_path / "too-large"
+    p.write_bytes(b"123")
+    with pytest.raises(Invalid):
+        read_bytes(p, 2)
+    with pytest.raises(Invalid):
+        loads(b'"' + (b"x" * (6 * MAX_TEXT + 1)) + b'"')
+    with pytest.raises(Invalid):
+        Node("é" * (MAX_TEXT // 2 + 1))
+    for value in (1.0, {"é": 1}, 2**53, object()):
+        with pytest.raises(Invalid):
+            jcs(value)
+    assert loads(jcs(['"\\[]{}', {"test": True}])) == ['"\\[]{}', {"test": True}]

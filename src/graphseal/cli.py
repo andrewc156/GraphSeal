@@ -54,6 +54,8 @@ def parser() -> Parser:
 
     output(command("demo", "Generate and check six synthetic river cases in a fresh directory."))
     command("inspect", "Parse native JSON without authentication.").add_argument("graph", type=Path)
+    cmd = command("fingerprint", "Show SHA-256 of a public key for out-of-band comparison.")
+    cmd.add_argument("key", type=Path)
     cmd = command("keygen", "Generate a passphrase-protected Ed25519 key pair.")
     for flag in ("--private", "--public"):
         cmd.add_argument(flag, type=Path, required=True)
@@ -171,6 +173,12 @@ def run(args: argparse.Namespace) -> tuple[Document, int]:
         if process.returncode:
             raise RuntimeError("dashboard stopped unexpectedly")
         return dict(code="dashboard_stopped"), 0
+    if cmd in ("benchmark", "report"):
+        from importlib.util import find_spec
+
+        deps = ("pandas", "matplotlib") if cmd == "report" else ("scipy", "psutil")
+        if any(find_spec(dep) is None for dep in deps):
+            raise ImportError("install graphseal[research]")
     if cmd == "report":
         from .research.report import report as analyze
 
@@ -206,6 +214,14 @@ def run(args: argparse.Namespace) -> tuple[Document, int]:
     if cmd == "demo":
         report = demo(args.out)
         return report, 0 if report["code"] == "demo_passed" else 1
+    if cmd == "fingerprint":
+        from .signatures import fingerprint
+
+        return dict(
+            code="parsed",
+            authentication="not_checked",
+            fingerprint=fingerprint(load_public(args.key)),
+        ), 0
     if cmd == "keygen":
         kid = generate_keys(args.private, args.public, password(True))
         return dict(code="created", fingerprint=kid), 0
@@ -307,12 +323,16 @@ def run(args: argparse.Namespace) -> tuple[Document, int]:
 def main(argv: list[str] | None = None) -> int:
     tokens = sys.argv[1:] if argv is None else argv
     machine = "--json" in tokens
+    if tokens[:1] == ["--json"]:
+        tokens = [*tokens[1:], "--json"]
     try:
         result, status = run(parser().parse_args(tokens))
     except Mismatch as exc:
         result, status = outcome(exc.result)
     except Invalid as exc:
         result, status = dict(code=exc.code, status="error", message=str(exc)), 2
+    except (ValueError, KeyError) as exc:
+        result, status = dict(code="invalid_input", status="error", message=str(exc)), 2
     except (OSError, ImportError, RuntimeError) as exc:
         result, status = dict(code="execution_error", status="error", message=str(exc)), 3
     if status:
@@ -320,7 +340,11 @@ def main(argv: list[str] | None = None) -> int:
     if machine:
         print(json.dumps(result, ensure_ascii=True, allow_nan=False))
     elif "summary" in result:
-        print(result["summary"])
+        print(
+            result["summary"]
+            .encode(sys.stdout.encoding or "utf-8", "backslashreplace")
+            .decode(sys.stdout.encoding or "utf-8")
+        )
     elif "claim" in result:
         print(result["claim"])
         print(
