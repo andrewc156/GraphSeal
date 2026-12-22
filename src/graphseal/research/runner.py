@@ -9,6 +9,7 @@ import platform
 import subprocess
 import sys
 import time
+from hashlib import sha256
 from importlib import metadata
 from pathlib import Path
 from uuid import uuid4
@@ -44,6 +45,11 @@ def environment() -> Document:
             versions[package] = metadata.version(package)
         except metadata.PackageNotFoundError:
             versions[package] = None
+    implementation = sha256()
+    package_root = Path(__file__).resolve().parents[1]
+    for module in sorted(package_root.rglob("*.py")):
+        implementation.update(module.relative_to(package_root).as_posix().encode() + b"\0")
+        implementation.update(sha256(module.read_bytes()).digest())
     git: Document = {"revision": None, "dirty": None}
     source = Path(__file__).resolve().parents[3]
     if (source / ".git").exists():
@@ -69,6 +75,7 @@ def environment() -> Document:
         logical_cpus=psutil.cpu_count(),
         ram_bytes=psutil.virtual_memory().total,
         dependencies=versions,
+        implementation_sha256=implementation.hexdigest(),
         git=git,
         format="graphseal-graph-v1",
         run_id=uuid4().hex,
@@ -94,8 +101,11 @@ def _worker(
             else generate(case, config["disconnected"])
         )
         rows = Trial(case, graph, config).run()
-        publish(directory / f"{case.name}.csv", csv_bytes(rows, False), replace=True)
-        event = dict(case=case.name, status="complete", rows=len(rows))
+        fragment = csv_bytes(rows, False)
+        publish(directory / f"{case.name}.csv", fragment, replace=True)
+        event = dict(
+            case=case.name, status="complete", rows=len(rows), sha256=sha256(fragment).hexdigest()
+        )
     except MemoryError:
         event = dict(case=case.name, status="skipped", reason="worker memory limit")
     except Exception as exc:
@@ -142,6 +152,22 @@ def _execute(
     return read_json(checkpoint)
 
 
+def _completed(case: Case, directory: Path) -> Document | None:
+    try:
+        event = read_json(directory / f"{case.name}.json")
+        if (
+            type(event) is dict
+            and event.get("case") == case.name
+            and event.get("status") == "complete"
+            and sha256(read_bytes(directory / f"{case.name}.csv")).hexdigest()
+            == event.get("sha256")
+        ):
+            return event
+    except (Invalid, FileNotFoundError):
+        pass
+    return None
+
+
 def benchmark(
     out: Path,
     profile: str = "quick",
@@ -167,7 +193,10 @@ def benchmark(
         current = environment()
         require(
             previous["dependencies"] == current["dependencies"]
-            and previous["python"] == current["python"],
+            and previous["python"] == current["python"]
+            and previous.get("implementation_sha256") == current["implementation_sha256"]
+            and previous["architecture"] == current["architecture"]
+            and previous["os"] == current["os"],
             "resume environment mismatch",
         )
     else:
@@ -186,13 +215,9 @@ def benchmark(
         checkpoint = directory / f"{case.name}.json"
         fragment = directory / f"{case.name}.csv"
         is_real = case.experiment == "real"
-        if (
-            resume
-            and checkpoint.exists()
-            and read_json(checkpoint).get("status") == "complete"
-            and fragment.exists()
-        ):
-            event = read_json(checkpoint)
+        prior = _completed(case, directory) if resume else None
+        if prior is not None:
+            event = prior
         elif is_real and not real:
             event = dict(
                 case=case.name, status="skipped", reason="no real GraphML explicitly selected"

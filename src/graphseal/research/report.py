@@ -347,17 +347,22 @@ def report(run: Path) -> Document:
         publish(run / f"{name}.csv", table.to_csv(index=False).encode(), replace=True)
     figures(run, data, across)
     count = sum(e["status"] == "complete" for e in events)
+    design = ", ".join(
+        sorted({e["case"].split("-")[0] for e in events if e["status"] == "complete"})
+    )
+    noun = "configuration" if count == 1 else "configurations"
+    repeats = "repetition" if config["repetitions"] == 1 else "repetitions"
     lines = [
-        f"# GraphSeal · {config['profile']} measurements",
+        f"# GraphSeal · {config['profile']} profile · {design or 'no completed trials'}",
         "",
         f"Run `{env['run_id']}` started {env['created_utc']} on {env['os']} {env['architecture']} "
-        f"with Python {env['python']}. {count} configurations completed.",
+        f"with Python {env['python']}. {count} {noun} completed.",
         "",
         "Inputs are synthetic except for an explicitly selected local GraphML case, if listed. "
         "Only successful warm trials enter timing summaries. The first operation pass follows "
         "correctness checks and is labeled cold. Warm-ups are retained separately.",
         "",
-        f"Each configuration requested {config['repetitions']} measured repetitions per seed. "
+        f"Each configuration requested {config['repetitions']} measured {repeats} per seed. "
         "Within-seed medians, quartiles, IQRs and counts appear in [summary.csv](summary.csv). "
         "The [across-seed table](across-seeds.csv) weights seed medians equally. "
         "Repeats of one input do not supply independent graphs. No confidence intervals are inferred.",

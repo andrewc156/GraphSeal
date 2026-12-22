@@ -65,6 +65,13 @@ def test_runner_resume_and_limits(tmp_path):
     (out / "measurements.csv").unlink()
     assert benchmark(out, config=config, resume=True) == a
     assert (out / "measurements.csv").read_bytes() == content
+    fragment = next((out / "checkpoints").glob("*.csv"))
+    fragment.write_bytes(b"truncated")
+    assert benchmark(out, config=config, resume=True) == a
+    assert b"truncated" not in (out / "measurements.csv").read_bytes()
+    assert len(list(csv.DictReader((out / "measurements.csv").read_text().splitlines()))) == len(
+        rows
+    )
     with pytest.raises(Invalid):
         benchmark(out, config=config, resume=True, memory_mb=2)
     b = benchmark(out, config=config, memory_mb=1)

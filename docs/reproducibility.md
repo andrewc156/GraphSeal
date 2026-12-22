@@ -63,8 +63,10 @@ graphseal report runs/full
 ```
 
 A fresh run takes the requested directory if unused or adds a unique suffix.
-Run one writer per directory. Resume requires matching configuration, Python
-version and recorded dependencies. Use the same code, machine, local input and
+Run one writer per directory. Resume requires matching configuration, package source fingerprint, Python
+version, OS family, architecture and recorded dependencies. Each completed
+fragment carries a SHA-256 checksum. Missing or damaged fragments are retried.
+These checks detect accidental changes and provide no signer authentication. Use the same code, machine, local input and
 mapping. Changes to data or code warrant a fresh run. The parent writes a
 checkpoint after each configuration, reuses completed fragments, retries
 incomplete cases and assembles the CSV once in design order. Interrupted
