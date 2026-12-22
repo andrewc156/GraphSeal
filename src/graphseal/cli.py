@@ -78,6 +78,12 @@ def parser() -> Parser:
             output(cmd)
         elif name == "verify-proof":
             cmd.add_argument("--expected", type=Path, required=True)
+    cmd = command(
+        "import-graphml", "Convert a trusted local GraphML file to native JSON. Never use uploads."
+    )
+    cmd.add_argument("source", type=Path)
+    cmd.add_argument("--mapping", type=Path, required=True)
+    output(cmd)
     return root
 
 
@@ -100,6 +106,19 @@ def outcome(result: Result) -> tuple[Document, int]:
 
 def run(args: argparse.Namespace) -> tuple[Document, int]:
     cmd = args.command
+    if cmd == "import-graphml":
+        from .adapters.graphml import read_graphml
+        from .adapters.native import write_graph
+
+        imported = read_graphml(args.source, read_json(args.mapping))
+        write_graph(args.out, imported)
+        return dict(
+            code="parsed",
+            authentication="not_checked",
+            nodes=len(imported.nodes),
+            edges=len(imported.edges),
+            out=str(args.out),
+        ), 0
     if cmd == "demo":
         report = demo(args.out)
         return report, 0 if report["code"] == "demo_passed" else 1

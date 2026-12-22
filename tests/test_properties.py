@@ -33,3 +33,12 @@ def test_roundtrip(g, data):
     restored = from_native(raw)
     assert canonicalize(restored) == canonicalize(g)
     assert graph_root(restored) == graph_root(g)
+
+
+@given(graphs())
+def test_adapter_roundtrip(g):
+    from graphseal.adapters.networkx_io import from_networkx, to_networkx
+    from graphseal.adapters.tables import from_tables, to_tables
+
+    assert graph_root(from_networkx(to_networkx(g))) == graph_root(g)
+    assert graph_root(from_tables(to_tables(g))) == graph_root(g)

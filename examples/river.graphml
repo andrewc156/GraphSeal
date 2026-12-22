@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<graphml xmlns="http://graphml.graphdrawing.org/xmlns">
+  <key id="s" for="node" attr.name="station" attr.type="string"/>
+  <key id="m" for="edge" attr.name="length_m" attr.type="long"/>
+  <graph edgedefault="directed">
+    <node id="E"><data key="s">S-22</data></node>
+    <node id="A"><data key="s">S-01</data></node>
+    <node id="C"><data key="s">S-17</data></node>
+    <node id="B"/>
+    <node id="D"/>
+    <edge source="C" target="D"><data key="m">450</data></edge>
+    <edge source="B" target="C"><data key="m">280</data></edge>
+    <edge source="A" target="C"><data key="m">320</data></edge>
+  </graph>
+</graphml>
