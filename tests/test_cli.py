@@ -36,3 +36,49 @@ def test_commands(tmp_path, monkeypatch, capsys):
     cli("keygen --private key.pem --public verify.pem")
     cli("seal demo/reordered.json --dataset basin --private-key key.pem --out signed.json")
     cli("verify demo/reordered.json --seal signed.json --public-key verify.pem")
+
+
+def test_fingerprint_and_graphml(tmp_path, monkeypatch, capsys):
+    from pathlib import Path
+
+    from graphseal.signatures import fingerprint, load_public
+
+    examples = Path(__file__).resolve().parents[1] / "examples"
+    monkeypatch.chdir(tmp_path)
+    assert main(["demo", "--out", "demo"]) == 0
+    assert "as expected" in capsys.readouterr().out
+    assert main(["--json", "fingerprint", "demo/public.pem"]) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert info["fingerprint"] == fingerprint(load_public(Path("demo/public.pem")))
+    assert (
+        main(
+            [
+                "import-graphml",
+                str(examples / "river.graphml"),
+                "--mapping",
+                str(examples / "mapping.json"),
+                "--out",
+                "river.json",
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+    assert (
+        main(
+            [
+                "verify",
+                "river.json",
+                "--seal",
+                "demo/seal.json",
+                "--public-key",
+                "demo/public.pem",
+                "--expected-dataset",
+                "basin-demo",
+                "--min-revision",
+                "1",
+            ]
+        )
+        == 0
+    )
+    assert "Full graph verified" in capsys.readouterr().out
