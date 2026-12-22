@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "graphseal"
+version = "0.1.0"
+description = "Integrity checks, signed snapshots and record proofs for labeled graphs"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["cryptography>=43,<53", "networkx>=3.3,<4", "defusedxml>=0.7.1,<1"]
+
+[project.optional-dependencies]
+sparse = ["numpy>=2,<3", "scipy>=1.14,<2"]
+research = ["numpy>=2,<3", "scipy>=1.14,<2", "psutil>=6,<8", "pandas>=2.2,<4", "matplotlib>=3.9,<4", "jupyter>=1,<2", "nbconvert>=7,<8"]
+dashboard = ["streamlit>=1.45,<2", "plotly>=6,<7", "pandas>=2.2,<4"]
+dev = ["pytest>=8,<10", "pytest-cov>=6,<8", "hypothesis>=6.100,<7", "ruff>=0.12,<1", "mypy>=1.16,<3", "build>=1,<2", "rfc8785>=0.1.4,<1"]
+
+[project.scripts]
+graphseal = "graphseal.cli:main"
+
+[tool.setuptools.package-data]
+graphseal = ["py.typed", "research/configs/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = [".research", ".offline", "runs", ".venv312"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src/graphseal"]
+disallow_untyped_defs = true
+warn_unused_ignores = true
+check_untyped_defs = true
+ignore_missing_imports = true
