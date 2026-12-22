@@ -16,9 +16,10 @@ from .demo import demo
 from .io import read_json, write_json
 from .manifest import Policy, seal, snapshot_id
 from .models import Document, Invalid, require
-from .proofs import prove
+from .proofs import Index, prove
 from .roots import descriptor, descriptor_root
 from .signatures import generate_keys, load_private, load_public
+from .snapshots import cache_document, diff, load_index, update, verify_chain
 from .verification import Mismatch, Result, verify_graph, verify_manifest, verify_proof
 
 LIMITS = (
@@ -84,6 +85,23 @@ def parser() -> Parser:
     cmd.add_argument("source", type=Path)
     cmd.add_argument("--mapping", type=Path, required=True)
     output(cmd)
+    cmd = command("diff", "Compare both complete sources. Authentication is optional per side.")
+    for side in ("before", "after"):
+        cmd.add_argument(side, type=Path)
+        cmd.add_argument(f"--{side}-seal", type=Path)
+        cmd.add_argument(f"--{side}-key", type=Path)
+    cmd = command("update", "Verify the parent and sign a new consecutive revision.")
+    cmd.add_argument("graph", type=Path)
+    cmd.add_argument("--parent", type=Path, required=True)
+    cmd.add_argument("--private-key", type=Path, required=True)
+    cmd.add_argument("--base", type=Path, help="Original graph for indexed updates")
+    cmd.add_argument("--index", type=Path, help="Disposable parent cache. Requires --base.")
+    cmd.add_argument("--index-out", type=Path, help="New child cache")
+    trust(cmd)
+    output(cmd)
+    cmd = command("verify-chain", "Verify a complete local history from revision one.")
+    cmd.add_argument("manifests", nargs="+", type=Path)
+    trust(cmd)
     return root
 
 
@@ -138,8 +156,70 @@ def run(args: argparse.Namespace) -> tuple[Document, int]:
         manifest = seal(graph, load_private(args.private_key, password()), args.dataset)
         write_json(args.out, manifest)
         return dict(code="sealed", snapshot_id=snapshot_id(manifest), out=str(args.out)), 0
+    if cmd == "diff":
+        before, after = read_graph(args.before), read_graph(args.after)
+        states: Document = {}
+        for name, source in [("before", before), ("after", after)]:
+            statement = getattr(args, name + "_seal")
+            trust_path = getattr(args, name + "_key")
+            require(bool(statement) == bool(trust_path), f"{name} needs both seal and trusted key")
+            states[name] = (
+                verify_graph(
+                    source, read_json(statement, STATEMENT_LIMIT), load_public(trust_path)
+                ).as_dict()
+                if statement
+                else {"graph": "not_checked", "manifest": "not_checked", "signature": "not_checked"}
+            )
+        return dict(code="compared", verification=states, changes=diff(before, after)), 0
     key = load_public(args.public_key)
     policy = Policy(args.expected_dataset, args.expected_snapshot, args.min_revision)
+    if cmd == "verify-chain":
+        return outcome(
+            verify_chain([read_json(p, STATEMENT_LIMIT) for p in args.manifests], key, policy)
+        )
+    if cmd == "update":
+        parent = read_json(args.parent, STATEMENT_LIMIT)
+        verify_manifest(parent, key, policy).check()
+        require(args.base is not None or args.index is None, "--index requires --base")
+        base = None
+        cache_status = "not_checked"
+        if args.base is not None:
+            original = read_graph(args.base)
+            if args.index:
+                protected = [
+                    args.base,
+                    args.parent,
+                    args.graph,
+                    args.private_key,
+                    args.public_key,
+                    args.out,
+                    args.index_out,
+                ]
+                require(
+                    all(p is None or p.resolve() != args.index.resolve() for p in protected),
+                    "index must be a separate file",
+                )
+                base, cache_status = load_index(args.index, original, parent, key)
+            else:
+                base = Index.build(original, parent, key)
+        child, change = update(
+            read_graph(args.graph),
+            parent,
+            key,
+            load_private(args.private_key, password()),
+            base=base,
+            policy=policy,
+        )
+        write_json(args.out, child)
+        if args.index_out:
+            write_json(args.index_out, cache_document(change.index))
+        return dict(
+            code="sealed",
+            snapshot_id=snapshot_id(child),
+            out=str(args.out),
+            cache=cache_status,
+            **change.metrics(),
+        ), 0
     manifest = read_json(args.seal, STATEMENT_LIMIT)
     checked = verify_manifest(manifest, key, policy)
     if not checked.ok or cmd == "verify-manifest":
@@ -180,7 +260,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             " · ".join(
                 f"{s}={result[s]}"
-                for s in ("signature", "manifest", "policy", "graph", "inclusion")
+                for s in ("signature", "manifest", "policy", "graph", "inclusion", "chain")
             )
         )
         if result["snapshot_id"]:

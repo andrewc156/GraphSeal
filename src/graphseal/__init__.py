@@ -5,9 +5,16 @@ from .manifest import Policy, seal, snapshot_id
 from .models import Edge, Graph, Invalid, Node
 from .proofs import Index, prove
 from .roots import graph_root
+from .snapshots import Update, diff, load_index, prepare_update, update, verify_chain
 from .verification import Mismatch, Result, verify_graph, verify_manifest, verify_proof
 
 __all__ = [
+    "Update",
+    "diff",
+    "load_index",
+    "prepare_update",
+    "update",
+    "verify_chain",
     "Edge",
     "Graph",
     "Index",

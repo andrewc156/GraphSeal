@@ -29,6 +29,7 @@ class Result:
     policy: State = "not_checked"
     graph: State = "not_checked"
     inclusion: State = "not_checked"
+    chain: State = "not_checked"
     snapshot_id: str | None = None
     graph_root: str | None = None
     record: Wire | None = None
