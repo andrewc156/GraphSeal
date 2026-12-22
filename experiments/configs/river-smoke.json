@@ -1,0 +1,25 @@
+{
+  "profile": "full",
+  "sizes": [
+    1000,
+    10000,
+    100000
+  ],
+  "seeds": [
+    17
+  ],
+  "warmups": 0,
+  "repetitions": 1,
+  "memory_mb": 2048,
+  "timeout_s": 900,
+  "river_nodes": 124000,
+  "disconnected": true,
+  "experiments": [
+    "river"
+  ],
+  "batches": [
+    1,
+    10,
+    100
+  ]
+}

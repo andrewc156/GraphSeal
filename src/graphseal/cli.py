@@ -111,6 +111,8 @@ def parser() -> Parser:
     cmd.add_argument("--graphml", type=Path, help="Explicit trusted local GraphML only")
     cmd.add_argument("--mapping", type=Path)
     output(cmd)
+    cmd = command("report", "Analyze saved measurements. Requires graphseal[research].")
+    cmd.add_argument("run", type=Path)
     return root
 
 
@@ -133,6 +135,10 @@ def outcome(result: Result) -> tuple[Document, int]:
 
 def run(args: argparse.Namespace) -> tuple[Document, int]:
     cmd = args.command
+    if cmd == "report":
+        from .research.report import report as analyze
+
+        return analyze(args.run), 0
     if cmd == "benchmark":
         from .research.runner import benchmark
 
