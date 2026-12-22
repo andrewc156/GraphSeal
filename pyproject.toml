@@ -5,7 +5,17 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "graphseal"
 version = "0.1.0"
-description = "Integrity checks, signed snapshots and record proofs for labeled graphs"
+description = "A Python toolkit for verifying graph data integrity with deterministic serialization, Merkle inclusion proofs, and Ed25519 signatures. Supports NetworkX graphs, sparse matrices, and reproducible benchmarks on large networks."
+keywords = [
+    "python", "graph-theory", "networkx", "scipy", "cryptography", "data-integrity",
+    "merkle-tree", "ed25519", "digital-signatures", "serialization", "sparse-matrices",
+    "reproducible-research",
+]
+classifiers = [
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = ["cryptography>=43,<53", "networkx>=3.3,<4", "defusedxml>=0.7.1,<1", "rfc8785>=0.1.4,<1"]
