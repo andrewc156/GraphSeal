@@ -102,6 +102,15 @@ def parser() -> Parser:
     cmd = command("verify-chain", "Verify a complete local history from revision one.")
     cmd.add_argument("manifests", nargs="+", type=Path)
     trust(cmd)
+    cmd = command("benchmark", "Run bounded local trials. Requires graphseal[research].")
+    cmd.add_argument("--profile", choices=["quick", "standard", "full"], default="quick")
+    cmd.add_argument("--config", type=Path)
+    cmd.add_argument("--resume", action="store_true")
+    cmd.add_argument("--memory-mb", type=int)
+    cmd.add_argument("--timeout-s", type=int)
+    cmd.add_argument("--graphml", type=Path, help="Explicit trusted local GraphML only")
+    cmd.add_argument("--mapping", type=Path)
+    output(cmd)
     return root
 
 
@@ -124,6 +133,21 @@ def outcome(result: Result) -> tuple[Document, int]:
 
 def run(args: argparse.Namespace) -> tuple[Document, int]:
     cmd = args.command
+    if cmd == "benchmark":
+        from .research.runner import benchmark
+
+        report = benchmark(
+            args.out,
+            args.profile,
+            config=args.config,
+            resume=args.resume,
+            memory_mb=args.memory_mb,
+            timeout_s=args.timeout_s,
+            real=args.graphml,
+            mapping=args.mapping,
+            quiet=args.json,
+        )
+        return report, 3 if report["failed"] else 0
     if cmd == "import-graphml":
         from .adapters.graphml import read_graphml
         from .adapters.native import write_graph

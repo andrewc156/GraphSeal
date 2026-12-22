@@ -1,0 +1,31 @@
+{
+  "profile": "quick",
+  "sizes": [
+    100,
+    1000
+  ],
+  "seeds": [
+    17
+  ],
+  "warmups": 1,
+  "repetitions": 3,
+  "memory_mb": 1024,
+  "timeout_s": 180,
+  "river_nodes": 0,
+  "disconnected": true,
+  "experiments": [
+    "demo",
+    "topology",
+    "density",
+    "representation",
+    "verification",
+    "proof",
+    "update",
+    "river"
+  ],
+  "batches": [
+    1,
+    10,
+    100
+  ]
+}
