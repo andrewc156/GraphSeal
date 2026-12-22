@@ -198,3 +198,11 @@ def test_transport_limits_and_jcs_subset(tmp_path):
         with pytest.raises(Invalid):
             jcs(value)
     assert loads(jcs(['"\\[]{}', {"test": True}])) == ['"\\[]{}', {"test": True}]
+
+
+def test_worked_example():
+    import runpy
+
+    root = Path(__file__).resolve().parents[1]
+    generate = runpy.run_path(str(root / "tools/worked_example.py"))["example"]
+    assert generate() == (root / "docs/worked-example.md").read_text(encoding="utf-8")

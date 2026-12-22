@@ -52,3 +52,26 @@ def test_key_storage(tmp_path):
         load_public(priv)
     with pytest.raises(Invalid):
         load_private(pub, password)
+
+
+def test_wrong_pem_type(tmp_path):
+    from cryptography.hazmat.primitives import serialization as pem
+    from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
+
+    key = X25519PrivateKey.generate()
+    path = tmp_path / "key.pem"
+    path.write_bytes(b"-----BEGIN PUBLIC KEY-----\ninvalid\n-----END PUBLIC KEY-----")
+    with pytest.raises(Invalid, match="invalid public key"):
+        load_public(path)
+    path.write_bytes(
+        key.public_key().public_bytes(pem.Encoding.PEM, pem.PublicFormat.SubjectPublicKeyInfo)
+    )
+    with pytest.raises(Invalid, match="Ed25519 public"):
+        load_public(path)
+    path.write_bytes(
+        key.private_bytes(
+            pem.Encoding.PEM, pem.PrivateFormat.PKCS8, pem.BestAvailableEncryption(b"ephemeral")
+        )
+    )
+    with pytest.raises(Invalid, match="Ed25519 private"):
+        load_private(path, b"ephemeral")
