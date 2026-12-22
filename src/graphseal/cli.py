@@ -1,0 +1,172 @@
+"""Terminal interface. No passphrases in argv or result documents."""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import json
+import sys
+import warnings
+from pathlib import Path
+from typing import Never
+
+from .adapters.native import read_graph
+from .canonical import parse_record
+from .demo import demo
+from .io import read_json, write_json
+from .manifest import Policy, seal, snapshot_id
+from .models import Document, Invalid, require
+from .proofs import prove
+from .roots import descriptor, descriptor_root
+from .signatures import generate_keys, load_private, load_public
+from .verification import Mismatch, Result, verify_graph, verify_manifest, verify_proof
+
+LIMITS = (
+    "Select a trusted public key independently. Signatures cannot establish freshness, "
+    "data quality or key ownership. Inclusion cannot establish a complete neighborhood."
+)
+STATEMENT_LIMIT = 40 * 1024 * 1024
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> Never:
+        raise Invalid(message, "usage_error")
+
+
+def parser() -> Parser:
+    root = Parser(prog="graphseal", description="Verify labeled graph snapshots.", epilog=LIMITS)
+    sub = root.add_subparsers(dest="command", required=True)
+
+    def command(name: str, help_text: str) -> argparse.ArgumentParser:
+        cmd = sub.add_parser(name, help=help_text, description=help_text, epilog=LIMITS)
+        cmd.add_argument("--json", action="store_true", help="Machine-readable output")
+        return cmd
+
+    def output(cmd: argparse.ArgumentParser) -> None:
+        cmd.add_argument("--out", type=Path, required=True, help="New output path")
+
+    def trust(cmd: argparse.ArgumentParser) -> None:
+        cmd.add_argument("--public-key", required=True, type=Path, help="Independently trusted PEM")
+        cmd.add_argument("--expected-dataset", "--expected-dataset-id")
+        cmd.add_argument("--expected-snapshot", "--expected-snapshot-id")
+        cmd.add_argument("--min-revision", type=int)
+
+    output(command("demo", "Generate and check six synthetic river cases in a fresh directory."))
+    command("inspect", "Parse native JSON without authentication.").add_argument("graph", type=Path)
+    cmd = command("keygen", "Generate a passphrase-protected Ed25519 key pair.")
+    for flag in ("--private", "--public"):
+        cmd.add_argument(flag, type=Path, required=True)
+    cmd = command("seal", "Sign a new dataset at revision 1.")
+    cmd.add_argument("graph", type=Path)
+    cmd.add_argument("--dataset", required=True)
+    cmd.add_argument("--private-key", type=Path, required=True)
+    output(cmd)
+    cmd = command("verify-manifest", "Authenticate a signed statement only.")
+    cmd.add_argument("seal", type=Path)
+    trust(cmd)
+    for name, description in [
+        ("verify", "Authenticate the complete graph."),
+        ("prove", "Prove a typed identity against a verified graph."),
+        ("verify-proof", "Verify the expected typed record without the graph."),
+    ]:
+        cmd = command(name, description)
+        trust(cmd)
+        cmd.add_argument("--seal", required=True, type=Path)
+        cmd.add_argument("proof" if name == "verify-proof" else "graph", type=Path)
+        if name == "prove":
+            cmd.add_argument("--record", type=Path, required=True)
+            output(cmd)
+        elif name == "verify-proof":
+            cmd.add_argument("--expected", type=Path, required=True)
+    return root
+
+
+def password(confirm: bool = False) -> bytes:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        try:
+            value = getpass.getpass("Signing key passphrase: ")
+            require(bool(value), "empty passphrase")
+            if confirm:
+                require(value == getpass.getpass("Repeat passphrase: "), "passphrases differ")
+            return value.encode()
+        except (EOFError, getpass.GetPassWarning) as exc:
+            raise Invalid("a protected interactive terminal is required") from exc
+
+
+def outcome(result: Result) -> tuple[Document, int]:
+    return result.as_dict(), result.exit_code
+
+
+def run(args: argparse.Namespace) -> tuple[Document, int]:
+    cmd = args.command
+    if cmd == "demo":
+        report = demo(args.out)
+        return report, 0 if report["code"] == "demo_passed" else 1
+    if cmd == "keygen":
+        kid = generate_keys(args.private, args.public, password(True))
+        return dict(code="created", fingerprint=kid), 0
+    if cmd == "inspect":
+        desc = descriptor(read_graph(args.graph))
+        return dict(
+            code="parsed",
+            authentication="not_checked",
+            descriptor=desc,
+            graph_root=descriptor_root(desc),
+        ), 0
+    if cmd == "seal":
+        graph = read_graph(args.graph)
+        manifest = seal(graph, load_private(args.private_key, password()), args.dataset)
+        write_json(args.out, manifest)
+        return dict(code="sealed", snapshot_id=snapshot_id(manifest), out=str(args.out)), 0
+    key = load_public(args.public_key)
+    policy = Policy(args.expected_dataset, args.expected_snapshot, args.min_revision)
+    manifest = read_json(args.seal, STATEMENT_LIMIT)
+    checked = verify_manifest(manifest, key, policy)
+    if not checked.ok or cmd == "verify-manifest":
+        return outcome(checked)
+    if cmd == "verify":
+        return outcome(verify_graph(read_graph(args.graph), manifest, key, policy))
+    multi = manifest["body"]["descriptor"]["multigraph"]
+    if cmd == "prove":
+        requested = parse_record(read_json(args.record, STATEMENT_LIMIT), multi)
+        proof = prove(read_graph(args.graph), manifest, key, requested, policy)
+        write_json(args.out, proof)
+        return dict(code="proof_created", snapshot_id=checked.snapshot_id, out=str(args.out)), 0
+    expected = parse_record(read_json(args.expected, STATEMENT_LIMIT), multi)
+    return outcome(
+        verify_proof(read_json(args.proof, STATEMENT_LIMIT), manifest, key, expected, policy)
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    tokens = sys.argv[1:] if argv is None else argv
+    machine = "--json" in tokens
+    try:
+        result, status = run(parser().parse_args(tokens))
+    except Mismatch as exc:
+        result, status = outcome(exc.result)
+    except Invalid as exc:
+        result, status = dict(code=exc.code, status="error", message=str(exc)), 2
+    except (OSError, ImportError, RuntimeError) as exc:
+        result, status = dict(code="execution_error", status="error", message=str(exc)), 3
+    if status:
+        print(result.get("message", result.get("claim", result["code"])), file=sys.stderr)
+    if machine:
+        print(json.dumps(result, ensure_ascii=True, allow_nan=False))
+    elif "summary" in result:
+        print(result["summary"])
+    elif "claim" in result:
+        print(result["claim"])
+        print(
+            " · ".join(
+                f"{s}={result[s]}"
+                for s in ("signature", "manifest", "policy", "graph", "inclusion")
+            )
+        )
+        if result["snapshot_id"]:
+            print("Snapshot", result["snapshot_id"])
+        print(LIMITS)
+    elif not status:
+        print(json.dumps(result, indent=2))
+    return status
