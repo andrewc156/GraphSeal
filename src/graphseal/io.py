@@ -9,6 +9,8 @@ import tempfile
 from pathlib import Path
 from typing import Any, NoReturn
 
+import rfc8785
+
 from .models import MAX_FILE, MAX_RECORDS, MAX_TEXT, SAFE, Document, Invalid, require, text
 
 
@@ -121,9 +123,7 @@ def _jcs_domain(obj: Any) -> None:
 def jcs(obj: Any) -> bytes:
     """RFC 8785 for v1's restricted domain. No JSON floats or non-ASCII keys."""
     _jcs_domain(obj)
-    return json.dumps(
-        obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
-    ).encode("utf-8")
+    return rfc8785.dumps(obj)
 
 
 def publish(path: Path, data: bytes, *, replace: bool = False) -> None:

@@ -177,9 +177,11 @@ def test_semantics():
 
 
 def test_jcs_crosscheck():
-    rfc8785 = pytest.importorskip("rfc8785")
     for value in [to_native(river()), descriptor(river()), ["\x00\r\t🙂\u2028", 9007199254740991]]:
-        assert jcs(value) == rfc8785.dumps(value)
+        assert (
+            jcs(value)
+            == json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+        )
 
 
 def test_transport_limits_and_jcs_subset(tmp_path):

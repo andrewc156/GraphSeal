@@ -8,13 +8,13 @@ version = "0.1.0"
 description = "Integrity checks, signed snapshots and record proofs for labeled graphs"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["cryptography>=43,<53", "networkx>=3.3,<4", "defusedxml>=0.7.1,<1"]
+dependencies = ["cryptography>=43,<53", "networkx>=3.3,<4", "defusedxml>=0.7.1,<1", "rfc8785>=0.1.4,<1"]
 
 [project.optional-dependencies]
 sparse = ["numpy>=2,<3", "scipy>=1.14,<2"]
 research = ["numpy>=2,<3", "scipy>=1.14,<2", "psutil>=6,<8", "pandas>=2.2,<4", "matplotlib>=3.9,<4", "jupyter>=1,<2", "nbconvert>=7,<8"]
 dashboard = ["streamlit>=1.51,<2", "plotly>=6,<7", "pandas>=2.2,<4"]
-dev = ["pytest>=8,<10", "pytest-cov>=6,<8", "hypothesis>=6.100,<7", "ruff>=0.12,<1", "mypy>=1.16,<3", "build>=1,<2", "rfc8785>=0.1.4,<1"]
+dev = ["pytest>=8,<10", "pytest-cov>=6,<8", "hypothesis>=6.100,<7", "ruff>=0.12,<1", "mypy>=1.16,<3", "build>=1,<2"]
 
 [project.scripts]
 graphseal = "graphseal.cli:main"

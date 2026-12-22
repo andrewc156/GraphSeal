@@ -9,7 +9,7 @@ root yet change the file bytes.
 ## Bytes
 
 J is [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785.html) canonical JSON encoded as
-UTF-8. V1 uses only ASCII schema property names, safe integer JSON numbers,
+UTF-8 using [rfc8785.dumps](https://pypi.org/project/rfc8785/). V1 uses only ASCII schema property names, safe integer JSON numbers,
 booleans, strings, arrays, objects and null. Graph values never use JSON numbers.
 No Unicode normalization or lone surrogates. No duplicate properties, unknown
 fields, alternative versions or extra tuple members. Input formatting may vary.

@@ -4,6 +4,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from .adapters.native import read_graph, write_graph
+from .adapters.networkx_io import from_networkx, to_networkx
 from .canonical import parse_record, wire
 from .io import publish, read_json, write_json
 from .manifest import seal
@@ -21,9 +22,9 @@ def demo(out: Path) -> Document:
     publish(out / "public.pem", public_bytes(key.public_key()))
     public = load_public(out / "public.pem")
     write_graph(out / "original.json", graph)
-    write_graph(
-        out / "reordered.json", replace(graph, nodes=graph.nodes[::-1], edges=graph.edges[::-1])
-    )
+    collaborator = from_networkx(to_networkx(read_graph(out / "original.json")))
+    shuffled = replace(collaborator, nodes=collaborator.nodes[::-1], edges=collaborator.edges[::-1])
+    write_graph(out / "reordered.json", shuffled)
     write_graph(out / "edited.json", river(451))
     write_json(out / "seal.json", seal(graph, key, "basin-demo"))
     del key

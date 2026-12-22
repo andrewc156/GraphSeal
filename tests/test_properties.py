@@ -71,3 +71,16 @@ def test_sparse_roundtrip(g):
         assert graph_root(from_sparse(to_sparse(simple, weight=None, layout=layout))) == graph_root(
             simple
         )
+
+
+@given(graphs())
+def test_jcs_on_restricted_graph_domain(g):
+    import json
+
+    from graphseal.io import jcs
+
+    native = to_native(g)
+    assert (
+        jcs(native)
+        == json.dumps(native, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    )
