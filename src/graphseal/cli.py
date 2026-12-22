@@ -113,6 +113,12 @@ def parser() -> Parser:
     output(cmd)
     cmd = command("report", "Analyze saved measurements. Requires graphseal[research].")
     cmd.add_argument("run", type=Path)
+    cmd = command(
+        "dashboard", "Launch the loopback-only read-only viewer. Requires graphseal[dashboard]."
+    )
+    cmd.add_argument("--runs", type=Path, default=Path("runs"))
+    cmd.add_argument("--public-key", type=Path, help="Independently trusted public PEM")
+    cmd.add_argument("--port", type=int, default=8501)
     return root
 
 
@@ -135,6 +141,36 @@ def outcome(result: Result) -> tuple[Document, int]:
 
 def run(args: argparse.Namespace) -> tuple[Document, int]:
     cmd = args.command
+    if cmd == "dashboard":
+        import importlib.util
+        import subprocess
+
+        if any(importlib.util.find_spec(dep) is None for dep in ("streamlit", "plotly", "pandas")):
+            raise ImportError("install graphseal[dashboard]")
+        require(0 < args.port < 65536, "invalid port")
+        params = ["--runs", str(args.runs.resolve())]
+        if args.public_key:
+            params += ["--public-key", str(args.public_key.resolve())]
+        process = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "streamlit",
+                "run",
+                str(Path(__file__).with_name("dashboard.py")),
+                "--server.address=127.0.0.1",
+                "--server.headless=true",
+                "--browser.gatherUsageStats=false",
+                f"--server.port={args.port}",
+                "--",
+                *params,
+            ],
+            stdout=sys.stderr,
+            check=False,
+        )
+        if process.returncode:
+            raise RuntimeError("dashboard stopped unexpectedly")
+        return dict(code="dashboard_stopped"), 0
     if cmd == "report":
         from .research.report import report as analyze
 
